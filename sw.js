@@ -1,6 +1,6 @@
 // 오프라인 지원: 앱 파일을 기기에 저장해 두고, 인터넷이 없어도 열리게 함.
 // 앱을 수정해 다시 올릴 때는 VERSION 값을 올려 주세요.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'asset-report-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
