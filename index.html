@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="자산보고서">
+<meta name="theme-color" content="#14213D">
+<meta name="format-detection" content="telephone=no">
+<title>자산 운용 현황 보고서</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef1f6,#0d1220);--card:light-dark(#ffffff,#161d30);--ink:light-dark(#14213d,#e8ecf5);
+  --muted:light-dark(#5b6476,#9aa5bd);--line:light-dark(#dbe0ea,#2a3350);--navy:#14213d;--gold:#fca311;--accent:light-dark(#14213d,#fca311);--accent-ink:light-dark(#fff,#14213d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+header{background:var(--navy);color:#fff;border-top:4px solid var(--gold);padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 18px calc(16px + env(safe-area-inset-left))}
+header div{max-width:640px;margin:0 auto}
+h1{margin:0;font-size:24px;line-height:1.15}
+header p{margin:4px 0 0;color:#c9d1e3;font-size:13px;word-break:keep-all}
+main{max-width:640px;margin:0 auto;padding:14px calc(14px + env(safe-area-inset-right)) 14px calc(14px + env(safe-area-inset-left));display:grid;gap:12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.pick{display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.btn{font:inherit;font-size:16px;font-weight:600;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button.primary,.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.grow{flex:1 1 150px}
+#sampleBtn{padding:0 14px;flex:none}
+.pick>.row:first-child{flex-wrap:nowrap}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--muted);flex:1 1 180px}
+label.f input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+.status{font-size:14px;color:var(--muted);margin:0}
+.status.err{color:#d63b3b;font-weight:600}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--gold);color:#14213d}
+.preview{padding:10px;background:light-dark(#dfe4ee,#0a0f1c)}
+.preview canvas{display:block;width:100%;height:auto;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.18);background:#fff}
+details{font-size:14px;color:var(--muted)}
+details summary{cursor:pointer;min-height:32px;color:var(--ink);font-weight:600}
+table{border-collapse:collapse;font-size:13px;margin-top:8px;width:100%}
+td,th{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.sticky{position:sticky;bottom:0;z-index:5;background:var(--card);padding:10px calc(14px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));border-top:1px solid var(--line);display:flex;gap:8px;box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+.sticky>div{display:flex;gap:8px;max-width:640px;margin:0 auto;width:100%}
+.sticky button{flex:1;padding:0 10px}
+.sticky button.primary{flex:1.6}
+.banner{background:#fff4dc;color:#5a3d00;border:1px solid #f3c66b;border-radius:14px;padding:12px 14px;font-size:14px;display:grid;gap:8px}
+.banner b{font-size:15px}
+.banner button{background:#fca311;color:#14213d;border:0;min-height:44px}
+.install{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--muted)}
+.install img{width:40px;height:40px;border-radius:10px;flex:none}
+.install p{margin:0;flex:1}
+.install button{min-height:44px;font-size:15px}
+[hidden]{display:none!important}
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>자산 운용 현황 보고서</h1>
+  <p>엑셀을 고르면 1페이지 PDF 보고서를 만듭니다<br>파일은 이 휴대폰 안에서만 처리돼요</p>
+</div></header>
+
+<main>
+  <div class="banner" id="inapp" hidden>
+    <b>브라우저에서 열어 주세요</b>
+    <span id="inappMsg">이 앱 안의 브라우저에서는 PDF 저장이 안 될 수 있어요. 오른쪽 위(또는 아래) 메뉴에서 <b>Safari/Chrome으로 열기</b>를 눌러 주세요.</span>
+    <button id="openExt" type="button" hidden>기본 브라우저로 열기</button>
+  </div>
+  <section class="pick">
+    <div class="row">
+      <label class="btn primary grow" id="pickBtn">엑셀 파일 선택
+        <input type="file" id="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+      </label>
+      <button id="sampleBtn" type="button">샘플 보기</button>
+    </div>
+    <p class="status" id="status"></p>
+    <div class="row">
+      <label class="f">보고서 제목<input id="title" value="자산 운용 현황 보고서" maxlength="40"></label>
+      <label class="f">기준일<input id="date" type="date"></label>
+    </div>
+    <details>
+      <summary>엑셀 형식 안내</summary>
+      <p>첫 번째 시트만 읽습니다. 1행은 헤더, 2행부터 데이터이며 열 순서는 아래와 같습니다. 헤더 이름은 달라도 괜찮습니다. .xlsx와 .csv를 지원하고, 예전 형식인 .xls는 엑셀에서 .xlsx로 다시 저장해 주세요.</p>
+      <table><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+        <tr><td>기관명</td><td>안전자산</td><td>위험자산(원금)</td><td>위험자산(평가금)</td></tr></table>
+      <p>엑셀 파일은 파일 앱·iCloud·구글 드라이브·내 파일에 저장해 두고 선택하세요. 카카오톡으로 받은 파일은 먼저 "저장"해 두면 됩니다.</p>
+    </details>
+  </section>
+
+  <section class="install" id="install" hidden>
+    <img src="icons/icon-192.png" alt="">
+    <p id="installMsg">홈 화면에 추가하면 앱처럼 쓸 수 있어요</p>
+    <button id="installBtn" type="button" hidden>설치</button>
+    <button id="installClose" type="button" aria-label="닫기">✕</button>
+  </section>
+
+  <section class="preview" aria-label="보고서 미리보기"><canvas id="cv" width="1190" height="1684"></canvas></section>
+
+</main>
+
+<div class="sticky"><div>
+  <button class="primary" id="saveBtn" type="button" disabled>PDF 저장</button>
+  <button id="shareBtn" type="button" disabled hidden>공유</button>
+  <button id="pngBtn" type="button" disabled>이미지</button>
+</div></div>
+
+<script>
+{
+/* ============================================================
+   1. 계산 (C# 버전과 동일)
+   ============================================================ */
+const rate = (p, b) => b === 0 ? 0 : p / b * 100;
+const ratio = (a, b) => { const t = a + b; if (t <= 0) return [0, 0]; const pa = Math.round(a / t * 100); return [pa, 100 - pa]; };
+
+function summarize(rows) {
+  const s = { rows: rows.map(r => {
+    const tp = r.safe + r.rp, tv = r.safe + r.rv, profit = r.rv - r.rp;
+    return { ...r, tp, tv, profit, rr: rate(profit, tp) };
+  }) };
+  s.safe = rows.reduce((a, r) => a + r.safe, 0);
+  s.rp = rows.reduce((a, r) => a + r.rp, 0);
+  s.rv = rows.reduce((a, r) => a + r.rv, 0);
+  s.tp = s.safe + s.rp; s.tv = s.safe + s.rv; s.profit = s.rv - s.rp;
+  s.rr = rate(s.profit, s.tp); s.riskRr = rate(s.profit, s.rp);
+  s.ratioP = ratio(s.safe, s.rp); s.ratioV = ratio(s.safe, s.rv);
+  return s;
+}
+
+/* ============================================================
+   2. 엑셀(xlsx) / CSV 읽기 — 외부 라이브러리 없이 처리
+   ============================================================ */
+async function inflateRaw(bytes) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 xlsx 압축 해제를 지원하지 않습니다. iOS 16.4 이상으로 업데이트해 주세요.');
+  const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+
+async function unzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('xlsx 파일이 아니거나 손상된 파일입니다.');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const files = {}, dec = new TextDecoder();
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    const lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+    files[name] = { method, data: u8.subarray(start, start + size) };
+    p += 46 + nl + el + cl;
+  }
+  return {
+    has: n => n in files,
+    async text(n) {
+      const f = files[n]; if (!f) return null;
+      const raw = f.method === 0 ? f.data : f.method === 8 ? await inflateRaw(f.data) : null;
+      if (!raw) throw new Error('지원하지 않는 압축 방식입니다.');
+      return new TextDecoder().decode(raw);
+    }
+  };
+}
+
+const xml = t => new DOMParser().parseFromString(t, 'application/xml');
+const tags = (node, name) => Array.from(node.getElementsByTagNameNS('*', name));
+const colIndex = ref => { let c = 0; for (const ch of ref.replace(/\d+/g, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c; };
+
+async function readXlsx(buf) {
+  const z = await unzip(buf);
+  // 첫 번째 시트 경로 찾기
+  let sheetPath = 'xl/worksheets/sheet1.xml';
+  const wb = await z.text('xl/workbook.xml'), rels = await z.text('xl/_rels/workbook.xml.rels');
+  if (wb && rels) {
+    const first = tags(xml(wb), 'sheet')[0];
+    const rid = first && Array.from(first.attributes).find(a => a.localName === 'id')?.value;
+    const rel = tags(xml(rels), 'Relationship').find(r => r.getAttribute('Id') === rid);
+    if (rel) { const t = rel.getAttribute('Target'); sheetPath = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, ''); }
+  }
+  const ssText = await z.text('xl/sharedStrings.xml');
+  const ss = ssText ? tags(xml(ssText), 'si').map(si => tags(si, 't').map(t => t.textContent).join('')) : [];
+  const sheet = await z.text(sheetPath);
+  if (!sheet) throw new Error('시트를 찾을 수 없습니다.');
+
+  const out = [];
+  tags(xml(sheet), 'row').forEach((row, i) => {
+    const r = +row.getAttribute('r') || i + 1, vals = [];
+    tags(row, 'c').forEach((c, j) => {
+      const ref = c.getAttribute('r'), idx = ref ? colIndex(ref) : j + 1;
+      if (idx > 4) return;
+      const t = c.getAttribute('t'), v = tags(c, 'v')[0]?.textContent ?? '';
+      vals[idx - 1] = t === 's' ? ss[+v] ?? '' : t === 'inlineStr' ? tags(c, 't').map(x => x.textContent).join('') : v;
+    });
+    out.push({ r, vals });
+  });
+  return out;
+}
+
+function readCsv(buf) {
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { text = new TextDecoder('euc-kr').decode(buf); }   // 엑셀에서 저장한 한글 CSV
+  text = text.replace(/^\uFEFF/, '');
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.map((vals, i) => ({ r: i + 1, vals }));
+}
+
+function toNumber(v, r, col) {
+  if (v === undefined || v === null || String(v).trim() === '') return 0;
+  const s = String(v).replace(/[,\s원₩]/g, '');
+  const n = Number(s);
+  if (!Number.isFinite(n)) throw new Error(`${r}행 ${col}열 값이 숫자가 아닙니다: "${v}"`);
+  return n;
+}
+
+function toRows(raw) {
+  return raw.filter(x => x.r >= 2).map(({ r, vals }) => {
+    const name = String(vals[0] ?? '').trim();
+    if (!name) return null;
+    return { name, safe: toNumber(vals[1], r, 'B'), rp: toNumber(vals[2], r, 'C'), rv: toNumber(vals[3], r, 'D') };
+  }).filter(Boolean);
+}
+
+/* ============================================================
+   3. 보고서 그리기 (A4, 단위 pt) — Canvas
+   ============================================================ */
+const PW = 595.28, PH = 841.89, SCALE = 3;
+const C = { navy: '#14213D', navyL: '#24345C', gold: '#FCA311', ink: '#1F2937', muted: '#6B7280', line: '#E5E7EB',
+  panel: '#F7F8FB', safe: '#3B6FB6', risk: '#F08A24', up: '#D63B3B', down: '#2F6FDE', soft: '#C9D1E3' };
+const FONT = '-apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
+const won = v => Math.round(v).toLocaleString('en-US');
+const signed = v => (v > 0 ? '+' : '') + won(v);
+// C#과 같은 반올림(0.5는 올림). 부동소수 오차(2.275 → 2.2749…)를 보정
+const pct = v => { const r = Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-6) / 100; return (r > 0 ? '+' : '') + r.toFixed(2) + '%'; };
+const pnl = v => v > 0 ? C.up : v < 0 ? C.down : C.ink;
+
+function draw(cv, s, title, dateText) {
+  cv.width = Math.round(PW * SCALE); cv.height = Math.round(PH * SCALE);
+  const g = cv.getContext('2d');
+  g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH);
+
+  const box = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const fill = (x, y, w, h, r, c) => { g.fillStyle = c; box(x, y, w, h, r); g.fill(); };
+  const stroke = (x, y, w, h, r, c, lw = 1) => { g.strokeStyle = c; g.lineWidth = lw; box(x, y, w, h, r); g.stroke(); };
+  const font = (size, weight) => `${weight} ${size}px ${FONT}`;
+  // 텍스트: 최대 폭을 넘으면 글자 크기를 자동 축소. 그린 폭을 반환
+  const text = (t, x, y, { size = 9, weight = 400, color = C.ink, align = 'left', maxW = 0, spacing = 0 } = {}) => {
+    g.font = font(size, weight);
+    if (maxW) while (g.measureText(t).width > maxW && size > 4) { size -= 0.25; g.font = font(size, weight); }
+    if ('letterSpacing' in g) g.letterSpacing = spacing + 'px';
+    g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic';
+    g.fillText(t, x, y);
+    const w = g.measureText(t).width;
+    if ('letterSpacing' in g) g.letterSpacing = '0px';
+    return w;
+  };
+  const M = 28, W = PW - M * 2;
+
+  // ── 헤더
+  g.fillStyle = C.navy; g.fillRect(0, 0, PW, 112);
+  g.fillStyle = C.gold; g.fillRect(0, 0, PW, 4);
+  text('ASSET MANAGEMENT REPORT', M, 30, { size: 8, weight: 700, color: C.gold, spacing: 2 });
+  text(title, M, 60, { size: 22, weight: 700, color: '#fff', maxW: W - 120 });
+  text(`대상 기관 ${s.rows.length}곳 · 단위: 원`, M, 80, { size: 9, color: C.soft });
+  text('기준일', PW - M, 64, { size: 8, color: C.soft, align: 'right' });
+  text(dateText, PW - M, 81, { size: 13, weight: 700, color: '#fff', align: 'right' });
+
+  // ── 핵심 지표
+  let y = 130;
+  fill(M, y, W, 96, 8, C.panel); stroke(M + .5, y + .5, W - 1, 95, 8, C.line);
+  const heroW = W * 0.44;
+  text('총 자산 평가금', M + 16, y + 26, { size: 9, color: C.muted });
+  g.font = font(26, 800);
+  const big = text(won(s.tv), M + 16, y + 58, { size: 26, weight: 800, color: C.navy, maxW: heroW - 40 });
+  text(' 원', M + 16 + big, y + 58, { size: 12, color: C.muted });
+  text(`총 자산 원금 ${won(s.tp)} 원`, M + 16, y + 78, { size: 8.5, color: C.muted, maxW: heroW - 20 });
+  g.fillStyle = C.line; g.fillRect(M + heroW, y + 16, 1, 64);
+  const px = M + heroW + 16;
+  text('총 수익금', px, y + 26, { size: 9, color: C.muted });
+  const pw = text(signed(s.profit), px, y + 52, { size: 17, weight: 800, color: pnl(s.profit), maxW: W * 0.30 });
+  text(' 원', px + pw, y + 52, { size: 10, color: C.muted });
+  text('총 수익률', M + W - 16, y + 34, { size: 9, color: C.muted, align: 'right' });
+  g.font = font(15, 800); const bw = g.measureText(pct(s.rr)).width + 24;
+  fill(M + W - 16 - bw, y + 42, bw, 26, 13, pnl(s.profit));
+  text(pct(s.rr), M + W - 16 - bw / 2, y + 60.5, { size: 15, weight: 800, color: '#fff', align: 'center' });
+
+  // ── 자산 카드 4개
+  y = 240;
+  const cards = [
+    ['안전자산', s.safe, C.safe, '수익률 산정 제외', C.muted],
+    ['위험자산 원금', s.rp, C.risk, '', C.muted],
+    ['위험자산 평가금', s.rv, C.risk, `위험자산 수익률 ${pct(s.riskRr)}`, pnl(s.profit)],
+    ['총 자산 원금', s.tp, C.navy, '', C.muted],
+  ];
+  const cw = (W - 30) / 4;
+  cards.forEach(([label, v, accent, note, nc], i) => {
+    const x = M + i * (cw + 10);
+    g.save(); box(x, y, cw, 60, 6); g.clip();
+    g.fillStyle = '#fff'; g.fillRect(x, y, cw, 60);
+    g.fillStyle = accent; g.fillRect(x, y, 4, 60);
+    g.restore();
+    stroke(x + .5, y + .5, cw - 1, 59, 6, C.line);
+    text(label, x + 14, y + 18, { size: 8, color: C.muted });
+    text(won(v), x + 14, y + 37, { size: 12.5, weight: 700, maxW: cw - 22 });
+    if (note) text(note, x + 14, y + 51, { size: 7, color: nc, maxW: cw - 22 });
+  });
+
+  // ── 비중 패널 2개
+  y = 316;
+  const rw = (W - 10) / 2, rh = 136;
+  [['안전자산 : 위험자산 (원금 기준)', s.rp, s.ratioP], ['안전자산 : 위험자산 (평가금 기준)', s.rv, s.ratioV]].forEach(([t, risk, [sp, rp]], i) => {
+    const x = M + i * (rw + 10);
+    stroke(x + .5, y + .5, rw - 1, rh - 1, 8, C.line);
+    text(t, x + 12, y + 22, { size: 9.5, weight: 700, color: C.navy, maxW: rw - 24 });
+    // 도넛
+    const cx = x + 12 + 46, cy = y + 34 + 46, r = 35, lw = 13;
+    g.lineWidth = lw; g.lineCap = 'butt';
+    g.strokeStyle = C.risk; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+    if (sp > 0) { g.strokeStyle = C.safe; g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sp / 100); g.stroke(); }
+    text(`${sp}:${rp}`, cx, cy + 3, { size: 12, weight: 800, color: C.navy, align: 'center' });
+    text('안전:위험', cx, cy + 13, { size: 6.5, color: C.muted, align: 'center' });
+    // 범례 + 막대
+    const lx = x + 12 + 92 + 14, lwid = x + rw - 12 - lx;
+    [['안전자산', sp, s.safe, C.safe], ['위험자산', rp, risk, C.risk]].forEach(([lab, p, amt, col], k) => {
+      const ly = y + 52 + k * 42;
+      fill(lx, ly - 7, 7, 7, 1.5, col);
+      text(lab, lx + 12, ly, { size: 8.5 });
+      text(`${p}%`, lx + lwid, ly + 1, { size: 11, weight: 800, color: col, align: 'right' });
+      text(`${won(amt)} 원`, lx + lwid, ly + 12, { size: 7, color: C.muted, align: 'right', maxW: lwid - 50 });
+      fill(lx, ly + 17, lwid, 4, 2, C.line);
+      if (p > 0) fill(lx, ly + 17, lwid * p / 100, 4, 2, col);
+    });
+  });
+
+  // ── 기관별 표
+  y = 474;
+  g.fillStyle = C.gold; g.fillRect(M, y, 3, 15);
+  text('기관별 수익 현황', M + 9, y + 12, { size: 11, weight: 700, color: C.navy });
+  text('수익률 = 수익금 ÷ 총 자산 원금', M + W, y + 12, { size: 7, color: C.muted, align: 'right' });
+
+  const top = y + 22, footerTop = PH - 34;
+  const n = s.rows.length, headH = 22, totH = 24;
+  const rowH = Math.max(9, Math.min(21, (footerTop - 8 - top - headH - totH) / Math.max(n, 1)));
+  const fs = Math.min(8.5, rowH * 0.42);
+  const weights = [1.05, 1.3, 1.3, 1.3, 1.35, 1.3, 1.4], sum = weights.reduce((a, b) => a + b);
+  const xs = []; let acc = M; weights.forEach(w => { xs.push(acc); acc += W * w / sum; }); xs.push(M + W);
+  const tableH = headH + rowH * n + totH;
+  const maxAbs = Math.max(0, ...s.rows.map(r => Math.abs(r.rr)));
+  const P = 5;
+
+  g.save(); box(M, top, W, tableH, 6); g.clip();
+  g.fillStyle = C.navyL; g.fillRect(M, top, W, headH);
+  ['기관명', '안전자산', '위험자산 원금', '위험자산 평가금', '총 자산 평가금', '수익금', '수익률'].forEach((h, i) =>
+    i === 0 ? text(h, xs[0] + P, top + 14.5, { size: 7.5, weight: 700, color: '#fff' })
+            : text(h, xs[i + 1] - P, top + 14.5, { size: 7.5, weight: 700, color: '#fff', align: 'right' }));
+
+  s.rows.forEach((r, i) => {
+    const ry = top + headH + i * rowH, base = ry + rowH / 2 + fs * 0.36;
+    g.fillStyle = i % 2 ? C.panel : '#fff'; g.fillRect(M, ry, W, rowH);
+    g.fillStyle = C.line; g.fillRect(M, ry + rowH - .5, W, .5);
+    const cell = (i2, t, o = {}) => text(t, xs[i2 + 1] - P, base, { size: fs, align: 'right', maxW: xs[i2 + 1] - xs[i2] - P * 2, ...o });
+    text(r.name, xs[0] + P, base, { size: fs, weight: 700, maxW: xs[1] - xs[0] - P * 2 });
+    cell(1, won(r.safe)); cell(2, won(r.rp)); cell(3, won(r.rv));
+    cell(4, won(r.tv), { weight: 600 });
+    cell(5, signed(r.profit), { color: pnl(r.profit) });
+    // 수익률 막대
+    const tw = 44, bx = xs[6] + P, bwid = xs[7] - P - tw - bx - 4, bh = Math.max(2.5, rowH * 0.24);
+    fill(bx, ry + rowH / 2 - bh / 2, bwid, bh, bh / 2, C.line);
+    if (r.rr !== 0) {
+      const share = maxAbs ? Math.abs(r.rr) / maxAbs : 0, w = Math.max(bwid * share, bwid * 0.04);
+      fill(bx + bwid - w, ry + rowH / 2 - bh / 2, w, bh, bh / 2, pnl(r.rr));
+    }
+    text(pct(r.rr), xs[7] - P, base, { size: fs, weight: 700, color: pnl(r.rr), align: 'right', maxW: tw });
+  });
+
+  const ty = top + headH + n * rowH, tb = ty + totH / 2 + 3;
+  g.fillStyle = '#EEF1F7'; g.fillRect(M, ty, W, totH);
+  g.fillStyle = C.navy; g.fillRect(M, ty, W, 1);
+  const tcell = (i2, t, o = {}) => text(t, xs[i2 + 1] - P, tb, { size: Math.max(fs, 7), weight: 700, align: 'right', maxW: xs[i2 + 1] - xs[i2] - P * 2, ...o });
+  text('합계', xs[0] + P, tb, { size: Math.max(fs, 7), weight: 700, color: C.navy });
+  tcell(1, won(s.safe)); tcell(2, won(s.rp)); tcell(3, won(s.rv)); tcell(4, won(s.tv));
+  tcell(5, signed(s.profit), { color: pnl(s.profit) }); tcell(6, pct(s.rr), { color: pnl(s.profit) });
+  g.restore();
+  stroke(M + .5, top + .5, W - 1, tableH - 1, 6, C.line);
+
+  // ── 푸터
+  g.fillStyle = C.line; g.fillRect(M, footerTop, W, .7);
+  const now = new Date(), z2 = v => String(v).padStart(2, '0');
+  text('※ 수익금 = 위험자산 평가금 − 위험자산 원금 (안전자산은 원금 기준, 수익 산정 제외) · 비중은 반올림 정수 %', M, footerTop + 13, { size: 6.5, color: C.muted, maxW: W - 100 });
+  text(`생성 ${now.getFullYear()}-${z2(now.getMonth() + 1)}-${z2(now.getDate())} ${z2(now.getHours())}:${z2(now.getMinutes())}`,
+       M + W, footerTop + 13, { size: 6.5, color: C.muted, align: 'right' });
+}
+
+/* ============================================================
+   4. PDF 만들기 (캔버스 이미지를 A4 한 장에 담음)
+   ============================================================ */
+function makePdf(jpeg, wPx, hPx, title) {
+  const enc = new TextEncoder(), chunks = [], offs = [];
+  let len = 0;
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
+  const utf16 = t => { let h = 'FEFF'; for (const ch of t) { const c = ch.codePointAt(0); if (c > 0xffff) continue; h += c.toString(16).padStart(4, '0').toUpperCase(); } return `<${h}>`; };
+  const content = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+
+  put('%PDF-1.4\n'); put(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => put('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`));
+  obj(4, () => put(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+  obj(5, () => { put(`<< /Type /XObject /Subtype /Image /Width ${wPx} /Height ${hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`); put(jpeg); put('\nendstream'); });
+  obj(6, () => put(`<< /Title ${utf16(title)} /Producer (Asset Report Web) >>`));
+  const xref = len;
+  put(`xref\n0 7\n0000000000 65535 f \n${[1, 2, 3, 4, 5, 6].map(n => String(offs[n]).padStart(10, '0') + ' 00000 n \n').join('')}`);
+  put(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
+const canvasBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('이미지 생성 실패')), type, q));
+
+/* ============================================================
+   5. 화면 동작
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const cv = $('cv'), statusEl = $('status');
+let summary = null, sourceName = '';
+
+const SAMPLE = [
+  { name: '국민은행', safe: 1200000000, rp: 800000000, rv: 912500000 },
+  { name: '신한은행', safe: 950000000, rp: 600000000, rv: 571200000 },
+  { name: '하나증권', safe: 500000000, rp: 1100000000, rv: 1263800000 },
+  { name: '우리은행', safe: 780000000, rp: 420000000, rv: 447300000 },
+  { name: '삼성증권', safe: 300000000, rp: 900000000, rv: 846000000 },
+  { name: '미래에셋', safe: 650000000, rp: 750000000, rv: 861750000 },
+];
+
+const z2 = v => String(v).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}`; };
+if (!$('date').value) $('date').value = today();
+
+const setStatus = (msg, err = false) => { statusEl.textContent = msg; statusEl.className = 'status' + (err ? ' err' : ''); };
+const dateText = () => ($('date').value || today()).replace(/-/g, '. ');
+const reportTitle = () => $('title').value.trim() || '자산 운용 현황 보고서';
+
+function render() {
+  if (!summary) return;
+  draw(cv, summary, reportTitle(), dateText());
+  $('saveBtn').disabled = $('pngBtn').disabled = $('shareBtn').disabled = false;
+}
+
+function load(rows, label, isSample) {
+  if (!rows.length) throw new Error('데이터 행이 없습니다. 2행부터 기관명이 있어야 합니다.');
+  summary = summarize(rows); sourceName = label;
+  render();
+  statusEl.replaceChildren();
+  if (isSample) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '샘플 데이터'; statusEl.append(t, ' 내 엑셀 파일을 선택하면 바뀝니다'); statusEl.className = 'status'; }
+  else setStatus(`✓ ${label} · ${rows.length}개 기관을 읽었습니다`);
+}
+
+async function openFile(f) {
+  if (!f) return;
+  setStatus('읽는 중…');
+  try {
+    const buf = await f.arrayBuffer(), name = f.name.toLowerCase();
+    if (name.endsWith('.xls')) throw new Error('.xls(구 형식)는 지원하지 않습니다. 엑셀에서 .xlsx로 저장해 주세요.');
+    const raw = name.endsWith('.csv') ? readCsv(buf) : await readXlsx(buf);
+    load(toRows(raw), f.name, false);
+  } catch (e) { setStatus(e.message || String(e), true); }
+}
+
+$('file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+$('sampleBtn').addEventListener('click', () => load(SAMPLE, '샘플', true));
+['title', 'date'].forEach(id => $(id).addEventListener('input', render));
+
+
+/* ── 기기/브라우저 판별 ───────────────────────────── */
+const ua = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const inApp = /KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\/|GSA\/|DaumApps|everytimeApp|; wv\)/.test(ua);
+
+/* ── 저장 / 공유 ───────────────────────────────────── */
+const canShareFile = f => { try { return !!navigator.canShare?.({ files: [f] }); } catch { return false; } };
+
+async function share(blob, filename) {
+  const file = new File([blob], filename, { type: blob.type });
+  if (!canShareFile(file)) return false;
+  try { await navigator.share({ files: [file] }); setStatus(`✓ ${filename}`); }
+  catch (e) { if (e.name !== 'AbortError') setStatus('공유 실패: ' + e.message, true); }
+  return true;
+}
+
+function download(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  setStatus(isAndroid ? `✓ 다운로드 폴더에 저장: ${filename}` : `✓ ${filename} 다운로드`);
+}
+
+// 아이폰: 공유 시트("파일에 저장" 포함)가 가장 안정적 / 안드로이드: 다운로드 폴더에 바로 저장
+async function save(blob, filename) {
+  if (isIOS && await share(blob, filename)) return;
+  download(blob, filename);
+}
+
+const baseName = () => `${reportTitle()}_${$('date').value || today()}`.replace(/[\\/:*?"<>|]/g, '_');
+async function pdfBlob() {
+  const jpeg = new Uint8Array(await (await canvasBlob(cv, 'image/jpeg', 0.92)).arrayBuffer());
+  return makePdf(jpeg, cv.width, cv.height, reportTitle());
+}
+
+// 안드로이드에서만 별도 "공유" 버튼 (아이폰은 저장 버튼이 곧 공유 시트)
+if (!isIOS && canShareFile(new File(['x'], 'x.pdf', { type: 'application/pdf' }))) $('shareBtn').hidden = false;
+
+$('saveBtn').addEventListener('click', async () => {
+  try { await save(await pdfBlob(), baseName() + '.pdf'); }
+  catch (e) { setStatus('PDF 저장 실패: ' + (e.message || e), true); }
+});
+$('shareBtn').addEventListener('click', async () => {
+  try { const b = await pdfBlob(), n = baseName() + '.pdf'; if (!await share(b, n)) download(b, n); }
+  catch (e) { setStatus('공유 실패: ' + (e.message || e), true); }
+});
+$('pngBtn').addEventListener('click', async () => {
+  try { await save(await canvasBlob(cv, 'image/png'), baseName() + '.png'); }
+  catch (e) { setStatus('이미지 저장 실패: ' + (e.message || e), true); }
+});
+
+/* ── 앱 안 브라우저(카카오톡·구글 앱 등) 안내 ─────────── */
+if (inApp) {
+  $('inapp').hidden = false;
+  const url = location.href;
+  if (/KAKAOTALK/.test(ua)) {
+    $('openExt').hidden = false;
+    $('openExt').onclick = () => location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+  } else if (isAndroid) {
+    $('openExt').hidden = false;
+    $('openExt').onclick = () => location.href = `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`;
+  } else if (/GSA\//.test(ua)) {
+    $('inappMsg').textContent = '구글 앱 안에서는 PDF 저장이 안 될 수 있어요. 주소를 복사해 Safari에서 열어 주세요.';
+    $('openExt').hidden = false; $('openExt').textContent = '주소 복사';
+    $('openExt').onclick = async () => { try { await navigator.clipboard.writeText(url); $('openExt').textContent = '복사됨 · Safari에 붙여넣기'; } catch { $('openExt').textContent = url; } };
+  }
+}
+
+/* ── 홈 화면에 추가 안내 ───────────────────────────── */
+const dismissed = (() => { try { return localStorage.getItem('installDismissed') === '1'; } catch { return false; } })();
+if (!standalone && !inApp && !dismissed) {
+  if (isIOS) {
+    $('installMsg').textContent = /CriOS/.test(ua)
+      ? '홈 화면에 추가: 주소창 오른쪽 공유 버튼 → 홈 화면에 추가'
+      : '홈 화면에 추가: 아래쪽 공유 버튼(□↑) → 홈 화면에 추가';
+    $('install').hidden = false;
+  }
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    $('install').hidden = false; $('installBtn').hidden = false;
+    $('installMsg').textContent = '홈 화면에 앱으로 설치할 수 있어요';
+    $('installBtn').onclick = async () => { e.prompt(); await e.userChoice; $('install').hidden = true; };
+  });
+}
+$('installClose').onclick = () => { $('install').hidden = true; try { localStorage.setItem('installDismissed', '1'); } catch {} };
+
+/* ── 오프라인 지원 ─────────────────────────────────── */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// 시작할 때 샘플을 보여줌
+load(SAMPLE, '샘플', true);
+}
+</script>
+</body>
+</html>
