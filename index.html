@@ -91,8 +91,9 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
     <details>
       <summary>엑셀 형식 안내</summary>
       <p>첫 번째 시트만 읽습니다. 1행은 헤더, 2행부터 데이터이며 열 순서는 아래와 같습니다. 헤더 이름은 달라도 괜찮습니다. .xlsx와 .csv를 지원하고, 예전 형식인 .xls는 엑셀에서 .xlsx로 다시 저장해 주세요.</p>
-      <table><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
-        <tr><td>기관명</td><td>안전자산</td><td>위험자산(원금)</td><td>위험자산(평가금)</td></tr></table>
+      <table><tr><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+        <tr><td>기관명</td><td>안전자산(원금)</td><td>안전자산(평가금)</td><td>위험자산(원금)</td><td>위험자산(평가금)</td></tr></table>
+      <p>예전 4열 형식(기관명, 안전자산, 위험자산 원금, 위험자산 평가금)도 읽을 수 있습니다. 이때 안전자산 평가금은 원금과 같게 처리합니다.</p>
       <p>엑셀 파일은 파일 앱·iCloud·구글 드라이브·내 파일에 저장해 두고 선택하세요. 카카오톡으로 받은 파일은 먼저 "저장"해 두면 됩니다.</p>
     </details>
   </section>
@@ -122,17 +123,19 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 const rate = (p, b) => b === 0 ? 0 : p / b * 100;
 const ratio = (a, b) => { const t = a + b; if (t <= 0) return [0, 0]; const pa = Math.round(a / t * 100); return [pa, 100 - pa]; };
 
+// sp/sv = 안전자산 원금/평가금, rp/rv = 위험자산 원금/평가금
 function summarize(rows) {
   const s = { rows: rows.map(r => {
-    const tp = r.safe + r.rp, tv = r.safe + r.rv, profit = r.rv - r.rp;
+    const tp = r.sp + r.rp, tv = r.sv + r.rv, profit = tv - tp;
     return { ...r, tp, tv, profit, rr: rate(profit, tp) };
   }) };
-  s.safe = rows.reduce((a, r) => a + r.safe, 0);
-  s.rp = rows.reduce((a, r) => a + r.rp, 0);
-  s.rv = rows.reduce((a, r) => a + r.rv, 0);
-  s.tp = s.safe + s.rp; s.tv = s.safe + s.rv; s.profit = s.rv - s.rp;
-  s.rr = rate(s.profit, s.tp); s.riskRr = rate(s.profit, s.rp);
-  s.ratioP = ratio(s.safe, s.rp); s.ratioV = ratio(s.safe, s.rv);
+  const sum = k => rows.reduce((a, r) => a + r[k], 0);
+  s.sp = sum('sp'); s.sv = sum('sv'); s.rp = sum('rp'); s.rv = sum('rv');
+  s.tp = s.sp + s.rp; s.tv = s.sv + s.rv; s.profit = s.tv - s.tp;
+  s.safeProfit = s.sv - s.sp; s.riskProfit = s.rv - s.rp;
+  s.rr = rate(s.profit, s.tp);
+  s.safeRr = rate(s.safeProfit, s.sp); s.riskRr = rate(s.riskProfit, s.rp);
+  s.ratioP = ratio(s.sp, s.rp); s.ratioV = ratio(s.sv, s.rv);
   return s;
 }
 
@@ -199,7 +202,7 @@ async function readXlsx(buf) {
     const r = +row.getAttribute('r') || i + 1, vals = [];
     tags(row, 'c').forEach((c, j) => {
       const ref = c.getAttribute('r'), idx = ref ? colIndex(ref) : j + 1;
-      if (idx > 4) return;
+      if (idx > 5) return;
       const t = c.getAttribute('t'), v = tags(c, 'v')[0]?.textContent ?? '';
       vals[idx - 1] = t === 's' ? ss[+v] ?? '' : t === 'inlineStr' ? tags(c, 't').map(x => x.textContent).join('') : v;
     });
@@ -234,12 +237,21 @@ function toNumber(v, r, col) {
   return n;
 }
 
+// 5열(신 형식): 기관명 | 안전 원금 | 안전 평가금 | 위험 원금 | 위험 평가금
+// 4열(구 형식): 기관명 | 안전자산 | 위험 원금 | 위험 평가금 → 안전 평가금 = 원금
 function toRows(raw) {
-  return raw.filter(x => x.r >= 2).map(({ r, vals }) => {
+  const filled = v => v !== undefined && String(v).trim() !== '';
+  const header = raw.find(x => x.r === 1)?.vals ?? [];
+  const fiveCol = filled(header[4]) || raw.some(x => x.r >= 2 && filled(x.vals[4]));
+  const rows = raw.filter(x => x.r >= 2).map(({ r, vals }) => {
     const name = String(vals[0] ?? '').trim();
     if (!name) return null;
-    return { name, safe: toNumber(vals[1], r, 'B'), rp: toNumber(vals[2], r, 'C'), rv: toNumber(vals[3], r, 'D') };
+    if (fiveCol) return { name, sp: toNumber(vals[1], r, 'B'), sv: toNumber(vals[2], r, 'C'), rp: toNumber(vals[3], r, 'D'), rv: toNumber(vals[4], r, 'E') };
+    const safe = toNumber(vals[1], r, 'B');
+    return { name, sp: safe, sv: safe, rp: toNumber(vals[2], r, 'C'), rv: toNumber(vals[3], r, 'D') };
   }).filter(Boolean);
+  rows.legacy = !fiveCol;
+  return rows;
 }
 
 /* ============================================================
@@ -309,10 +321,10 @@ function draw(cv, s, title, dateText) {
   // ── 자산 카드 4개
   y = 240;
   const cards = [
-    ['안전자산', s.safe, C.safe, '수익률 산정 제외', C.muted],
+    ['안전자산 원금', s.sp, C.safe, '', C.muted],
+    ['안전자산 평가금', s.sv, C.safe, `수익 ${signed(s.safeProfit)} · ${pct(s.safeRr)}`, pnl(s.safeProfit)],
     ['위험자산 원금', s.rp, C.risk, '', C.muted],
-    ['위험자산 평가금', s.rv, C.risk, `위험자산 수익률 ${pct(s.riskRr)}`, pnl(s.profit)],
-    ['총 자산 원금', s.tp, C.navy, '', C.muted],
+    ['위험자산 평가금', s.rv, C.risk, `수익 ${signed(s.riskProfit)} · ${pct(s.riskRr)}`, pnl(s.riskProfit)],
   ];
   const cw = (W - 30) / 4;
   cards.forEach(([label, v, accent, note, nc], i) => {
@@ -330,7 +342,7 @@ function draw(cv, s, title, dateText) {
   // ── 비중 패널 2개
   y = 316;
   const rw = (W - 10) / 2, rh = 136;
-  [['안전자산 : 위험자산 (원금 기준)', s.rp, s.ratioP], ['안전자산 : 위험자산 (평가금 기준)', s.rv, s.ratioV]].forEach(([t, risk, [sp, rp]], i) => {
+  [['안전자산 : 위험자산 (원금 기준)', s.sp, s.rp, s.ratioP], ['안전자산 : 위험자산 (평가금 기준)', s.sv, s.rv, s.ratioV]].forEach(([t, safe, risk, [sp, rp]], i) => {
     const x = M + i * (rw + 10);
     stroke(x + .5, y + .5, rw - 1, rh - 1, 8, C.line);
     text(t, x + 12, y + 22, { size: 9.5, weight: 700, color: C.navy, maxW: rw - 24 });
@@ -343,7 +355,7 @@ function draw(cv, s, title, dateText) {
     text('안전:위험', cx, cy + 13, { size: 6.5, color: C.muted, align: 'center' });
     // 범례 + 막대
     const lx = x + 12 + 92 + 14, lwid = x + rw - 12 - lx;
-    [['안전자산', sp, s.safe, C.safe], ['위험자산', rp, risk, C.risk]].forEach(([lab, p, amt, col], k) => {
+    [['안전자산', sp, safe, C.safe], ['위험자산', rp, risk, C.risk]].forEach(([lab, p, amt, col], k) => {
       const ly = y + 52 + k * 42;
       fill(lx, ly - 7, 7, 7, 1.5, col);
       text(lab, lx + 12, ly, { size: 8.5 });
@@ -361,10 +373,10 @@ function draw(cv, s, title, dateText) {
   text('수익률 = 수익금 ÷ 총 자산 원금', M + W, y + 12, { size: 7, color: C.muted, align: 'right' });
 
   const top = y + 22, footerTop = PH - 34;
-  const n = s.rows.length, headH = 22, totH = 24;
+  const n = s.rows.length, headH = 30, totH = 24;
   const rowH = Math.max(9, Math.min(21, (footerTop - 8 - top - headH - totH) / Math.max(n, 1)));
   const fs = Math.min(8.5, rowH * 0.42);
-  const weights = [1.05, 1.3, 1.3, 1.3, 1.35, 1.3, 1.4], sum = weights.reduce((a, b) => a + b);
+  const weights = [0.95, 1.15, 1.15, 1.15, 1.15, 1.2, 1.15, 1.35], sum = weights.reduce((a, b) => a + b);
   const xs = []; let acc = M; weights.forEach(w => { xs.push(acc); acc += W * w / sum; }); xs.push(M + W);
   const tableH = headH + rowH * n + totH;
   const maxAbs = Math.max(0, ...s.rows.map(r => Math.abs(r.rr)));
@@ -372,9 +384,15 @@ function draw(cv, s, title, dateText) {
 
   g.save(); box(M, top, W, tableH, 6); g.clip();
   g.fillStyle = C.navyL; g.fillRect(M, top, W, headH);
-  ['기관명', '안전자산', '위험자산 원금', '위험자산 평가금', '총 자산 평가금', '수익금', '수익률'].forEach((h, i) =>
-    i === 0 ? text(h, xs[0] + P, top + 14.5, { size: 7.5, weight: 700, color: '#fff' })
-            : text(h, xs[i + 1] - P, top + 14.5, { size: 7.5, weight: 700, color: '#fff', align: 'right' }));
+  // 위 칸: 안전자산 / 위험자산 묶음 제목, 아래 칸: 원금 / 평가금
+  const hw = { size: 7.5, weight: 700, color: '#fff' };
+  [['안전자산', 1, C.safe], ['위험자산', 3, C.risk]].forEach(([t, c, col]) => {
+    text(t, (xs[c] + xs[c + 2]) / 2, top + 11, { ...hw, align: 'center' });
+    g.fillStyle = col; g.fillRect(xs[c] + P, top + 14.5, xs[c + 2] - xs[c] - P * 2, 1.2);
+  });
+  [[1, '원금'], [2, '평가금'], [3, '원금'], [4, '평가금']].forEach(([c, t]) => text(t, xs[c + 1] - P, top + 25, { ...hw, size: 7, align: 'right' }));
+  text('기관명', xs[0] + P, top + 18.5, hw);
+  [[5, '총 자산 평가금'], [6, '수익금'], [7, '수익률']].forEach(([c, t]) => text(t, xs[c + 1] - P, top + 18.5, { ...hw, align: 'right', maxW: xs[c + 1] - xs[c] - P * 2 }));
 
   s.rows.forEach((r, i) => {
     const ry = top + headH + i * rowH, base = ry + rowH / 2 + fs * 0.36;
@@ -382,17 +400,17 @@ function draw(cv, s, title, dateText) {
     g.fillStyle = C.line; g.fillRect(M, ry + rowH - .5, W, .5);
     const cell = (i2, t, o = {}) => text(t, xs[i2 + 1] - P, base, { size: fs, align: 'right', maxW: xs[i2 + 1] - xs[i2] - P * 2, ...o });
     text(r.name, xs[0] + P, base, { size: fs, weight: 700, maxW: xs[1] - xs[0] - P * 2 });
-    cell(1, won(r.safe)); cell(2, won(r.rp)); cell(3, won(r.rv));
-    cell(4, won(r.tv), { weight: 600 });
-    cell(5, signed(r.profit), { color: pnl(r.profit) });
+    cell(1, won(r.sp)); cell(2, won(r.sv)); cell(3, won(r.rp)); cell(4, won(r.rv));
+    cell(5, won(r.tv), { weight: 600 });
+    cell(6, signed(r.profit), { color: pnl(r.profit) });
     // 수익률 막대
-    const tw = 44, bx = xs[6] + P, bwid = xs[7] - P - tw - bx - 4, bh = Math.max(2.5, rowH * 0.24);
+    const tw = 40, bx = xs[7] + P, bwid = xs[8] - P - tw - bx - 4, bh = Math.max(2.5, rowH * 0.24);
     fill(bx, ry + rowH / 2 - bh / 2, bwid, bh, bh / 2, C.line);
     if (r.rr !== 0) {
-      const share = maxAbs ? Math.abs(r.rr) / maxAbs : 0, w = Math.max(bwid * share, bwid * 0.04);
+      const share = maxAbs ? Math.abs(r.rr) / maxAbs : 0, w = Math.max(bwid * share, bh);
       fill(bx + bwid - w, ry + rowH / 2 - bh / 2, w, bh, bh / 2, pnl(r.rr));
     }
-    text(pct(r.rr), xs[7] - P, base, { size: fs, weight: 700, color: pnl(r.rr), align: 'right', maxW: tw });
+    text(pct(r.rr), xs[8] - P, base, { size: fs, weight: 700, color: pnl(r.rr), align: 'right', maxW: tw });
   });
 
   const ty = top + headH + n * rowH, tb = ty + totH / 2 + 3;
@@ -400,15 +418,15 @@ function draw(cv, s, title, dateText) {
   g.fillStyle = C.navy; g.fillRect(M, ty, W, 1);
   const tcell = (i2, t, o = {}) => text(t, xs[i2 + 1] - P, tb, { size: Math.max(fs, 7), weight: 700, align: 'right', maxW: xs[i2 + 1] - xs[i2] - P * 2, ...o });
   text('합계', xs[0] + P, tb, { size: Math.max(fs, 7), weight: 700, color: C.navy });
-  tcell(1, won(s.safe)); tcell(2, won(s.rp)); tcell(3, won(s.rv)); tcell(4, won(s.tv));
-  tcell(5, signed(s.profit), { color: pnl(s.profit) }); tcell(6, pct(s.rr), { color: pnl(s.profit) });
+  tcell(1, won(s.sp)); tcell(2, won(s.sv)); tcell(3, won(s.rp)); tcell(4, won(s.rv)); tcell(5, won(s.tv));
+  tcell(6, signed(s.profit), { color: pnl(s.profit) }); tcell(7, pct(s.rr), { color: pnl(s.profit) });
   g.restore();
   stroke(M + .5, top + .5, W - 1, tableH - 1, 6, C.line);
 
   // ── 푸터
   g.fillStyle = C.line; g.fillRect(M, footerTop, W, .7);
   const now = new Date(), z2 = v => String(v).padStart(2, '0');
-  text('※ 수익금 = 위험자산 평가금 − 위험자산 원금 (안전자산은 원금 기준, 수익 산정 제외) · 비중은 반올림 정수 %', M, footerTop + 13, { size: 6.5, color: C.muted, maxW: W - 100 });
+  text('※ 수익금 = 총 자산 평가금 − 총 자산 원금 (안전자산·위험자산 각각 평가금 − 원금의 합) · 비중은 반올림 정수 %', M, footerTop + 13, { size: 6.5, color: C.muted, maxW: W - 100 });
   text(`생성 ${now.getFullYear()}-${z2(now.getMonth() + 1)}-${z2(now.getDate())} ${z2(now.getHours())}:${z2(now.getMinutes())}`,
        M + W, footerTop + 13, { size: 6.5, color: C.muted, align: 'right' });
 }
@@ -447,12 +465,12 @@ const cv = $('cv'), statusEl = $('status');
 let summary = null, sourceName = '';
 
 const SAMPLE = [
-  { name: '국민은행', safe: 1200000000, rp: 800000000, rv: 912500000 },
-  { name: '신한은행', safe: 950000000, rp: 600000000, rv: 571200000 },
-  { name: '하나증권', safe: 500000000, rp: 1100000000, rv: 1263800000 },
-  { name: '우리은행', safe: 780000000, rp: 420000000, rv: 447300000 },
-  { name: '삼성증권', safe: 300000000, rp: 900000000, rv: 846000000 },
-  { name: '미래에셋', safe: 650000000, rp: 750000000, rv: 861750000 },
+  { name: '국민은행', sp: 1200000000, sv: 1236000000, rp: 800000000, rv: 912500000 },
+  { name: '신한은행', sp: 950000000, sv: 976600000, rp: 600000000, rv: 571200000 },
+  { name: '하나증권', sp: 500000000, sv: 517500000, rp: 1100000000, rv: 1263800000 },
+  { name: '우리은행', sp: 780000000, sv: 800280000, rp: 420000000, rv: 447300000 },
+  { name: '삼성증권', sp: 300000000, sv: 309600000, rp: 900000000, rv: 846000000 },
+  { name: '미래에셋', sp: 650000000, sv: 670150000, rp: 750000000, rv: 861750000 },
 ];
 
 const z2 = v => String(v).padStart(2, '0');
@@ -475,7 +493,7 @@ function load(rows, label, isSample) {
   render();
   statusEl.replaceChildren();
   if (isSample) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '샘플 데이터'; statusEl.append(t, ' 내 엑셀 파일을 선택하면 바뀝니다'); statusEl.className = 'status'; }
-  else setStatus(`✓ ${label} · ${rows.length}개 기관을 읽었습니다`);
+  else setStatus(`✓ ${label} · ${rows.length}개 기관을 읽었습니다` + (rows.legacy ? ' (4열 형식: 안전자산 평가금 = 원금으로 처리)' : ''));
 }
 
 async function openFile(f) {
